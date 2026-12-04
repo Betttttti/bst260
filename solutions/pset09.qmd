@@ -1,0 +1,169 @@
+---
+title: "BST 260 Problem set 9: Matrices and dimension reduction"
+author: "Betty Hou"
+format: html
+editor: visual
+---
+
+```{r}
+library(dslabs)  # setup for problems
+library(dplyr)
+```
+
+
+# Problem 1
+
+```{r}
+set.seed(260)
+
+A <- matrix(rnorm(12), nrow = 4, ncol = 3)
+B <- matrix(rnorm(18), nrow = 3, ncol = 6)
+
+C <- A %*% B
+
+m <- nrow(A)
+p <- ncol(B)
+AB <- matrix(0, nrow = m, ncol = p)
+
+for(i in 1:m){
+  for(j in 1:p){
+    AB[i,j] <- sum(A[i,] * B[,j])
+  }
+}
+
+dim(C)
+dim(AB)
+isTRUE(all.equal(C, AB))
+```
+
+The result shows that C <- A %*% B produces the same results as the function we defined.
+
+# Problem 2
+
+```{r}
+A <- matrix(c(
+  1,  1,  1,  1,
+  2,  3, -1, -1,
+  3, -1,  4, -2,
+  2,  2, -2, -2
+), nrow = 4, ncol = 4)
+
+colnames(A) <- c("x", "y", "z", "w")
+b <- c(10, 5, 15, 20)
+
+solution <- solve(A, b)
+solution
+
+isTRUE(all.equal(as.vector(A %*% solution), b)) # TRUE
+```
+
+The solution is x = 19.5833, y = -8.3333, z = -0.8333, w =  4.7917
+
+# Problem 3
+
+```{r}
+mnist <- read_mnist()
+x <- mnist$train$images[1:300, ]
+y <- mnist$train$labels[1:300]
+
+d <- dist(x)
+class(d)
+
+distance2 <- as.matrix(d)[2, -2]
+label2 <- factor(y[-2])
+table(label2)
+
+boxplot(distance2 ~ label2,
+        xlab = "Digit label", ylab = "Euclidean distance",
+        main = "Distances from the second image")
+```
+
+I’d predict 0. Its box has the lowest median Euclidean distance, so the second image is typically closer to images labeled 0 than to images in any other digit group.
+
+# Problem 4
+
+```{r}
+images <- mnist$train$images
+labels <- mnist$train$labels
+target <- images[4, ]
+class(images)
+class(target)
+
+distance4 <- apply(images, 1, function(image) {
+  difference <- image - target
+  sqrt(drop(crossprod(difference)))
+})
+
+distance4 <- distance4[-4]
+label4 <- factor(labels[-4])
+
+boxplot(distance4 ~ label4,
+        xlab = "Digit label", ylab = "Euclidean distance",
+        main = "Distances from the fourth image")
+
+sort(tapply(distance4, label4, median))
+```
+
+I’d predict 1. The box for digit 1 has the lowest median Euclidean distance, so the fourth image is typically closer to images labeled 1 than to images in any other digit group.
+
+# Problem 5
+
+I made two changes:
+1. I added library(ggplot2) at the beginning of the chapter so R could find ggplot() when it reached the plotting code.
+2. I added dir.create("img") before the animation code checked for img/pca.gif. The downloaded chapter needed an img folder to store the generated GIF so Quarto could include it in the HTML.
+
+# Problem 6
+
+```{r}
+pca <- prcomp(images)
+
+pc1 <- pca$x[, 1]
+digit <- factor(labels)
+
+boxplot(pc1 ~ digit,
+        xlab = "Digit label",
+        ylab = "PC1 score",
+        main = "PC1 scores by digit label")
+```
+
+I'd predict that digit 1 is most likely to be well isolated by PC1. In the PC1 rotation heatmap, the narrow red stripe near the center gives negative weights to pixels where a handwritten 1 typically has ink. In the boxplot, the 1s have the lowest median PC1 score, and the box for label 1 is below the boxes for all other digits.
+
+# Problem 7
+
+```{r, echo = FALSE, out.width="100%", fig.width=9, fig.height=2.625}
+library(ggplot2)
+library(RColorBrewer)
+
+tmp <- lapply(5:8, function(i) {
+  expand.grid(Row = 1:28, Column = 1:28) |>
+    dplyr::mutate(id = i, label = paste0("PC", i),
+                  value = pca$rotation[, i])
+})
+
+tmp <- Reduce(rbind, tmp)
+
+tmp |>
+  ggplot(aes(Row, Column, fill = value)) +
+  geom_raster() +
+  scale_y_reverse() +
+  scale_fill_gradientn(colors = brewer.pal(9, "RdBu")) +
+  facet_wrap(~label, nrow = 1)
+```
+
+# Problem 8
+
+```{r}
+npcs = predict(pca, newdata=mnist$test$images)
+tem = lm(npcs[,2]~factor(mnist$test$labels)-1)
+plot(0:9, coef(tem))
+```
+
+This method is better in two ways. First, it evaluates PC2 on test images that were held out when PCA was fitted, so it checks whether the separation carries over to new images. Second, it gives a numerical comparison across digit classes. Each point is the mean PC2 score for a digit, so we can see which classes PC2 tends to separate and which classes it groups together.
+
+
+
+
+
+
+
+
